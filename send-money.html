@@ -1,0 +1,2289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Send Money – Banyan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #b0b0b0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Rubik', sans-serif;
+    }
+
+    /* ── Phone shell ── */
+    .phone {
+      width: 393px;
+      height: 852px;
+      background: linear-gradient(180deg, #F3F3F3 0%, #ADADAD 100%);
+      background-blend-mode: luminosity;
+      border-radius: 52px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 40px 80px rgba(0,0,0,0.35), 0 0 0 1px rgba(0,0,0,0.12);
+    }
+
+    /* ── Pages ── */
+    .page {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+    }
+    .page.visible { display: flex; }
+
+    /* ── Card entrance animations ── */
+    @keyframes cardFromLeft {
+      from { transform: rotate(-11deg) translateX(-220px); opacity: 0; }
+      to   { transform: rotate(-11deg) translateX(0);      opacity: 1; }
+    }
+    @keyframes cardFromRight {
+      from { transform: rotate(12deg) translateX(220px); opacity: 0; }
+      to   { transform: rotate(12deg) translateX(0);     opacity: 1; }
+    }
+    @keyframes cardFromBelow {
+      from { transform: translateY(80px) scale(0.85); opacity: 0; }
+      to   { transform: translateY(0)    scale(1);    opacity: 1; }
+    }
+    .page-2.visible .bcard-1 {
+      animation: cardFromLeft  0.52s cubic-bezier(0.34, 1.45, 0.64, 1) 0.05s both;
+    }
+    .page-2.visible .bcard-2 {
+      animation: cardFromRight 0.52s cubic-bezier(0.34, 1.45, 0.64, 1) 0.12s both;
+    }
+    .page-2.visible .bcard-3 {
+      animation: cardFromBelow 0.48s cubic-bezier(0.34, 1.45, 0.64, 1) 0.18s both;
+    }
+
+    /* ── Background image ── */
+    .bg-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .bg-image {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 393px;   /* half of 786 */
+      height: 426px;  /* half of 852 */
+      background: url('BG.png') center top / 100% 100% no-repeat;
+    }
+
+    /* ── Status bar ── */
+    .status-bar {
+      position: relative;
+      z-index: 10;
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 28px 0;
+    }
+    .status-time {
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 600;
+      font-size: 15px;
+      color: rgba(0,0,0,0.8);
+      letter-spacing: 0.2px;
+    }
+    .status-icons { display: flex; align-items: center; gap: 6px; }
+    .status-icons svg { fill: rgba(0,0,0,0.75); }
+
+    /* ── Header ── */
+    .header {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+    }
+    .header-title {
+      font-family: 'Rubik', sans-serif;
+      font-weight: 500;
+      font-size: 16px;
+      color: rgba(0,0,0,0.8);
+    }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .rate-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.6) 100%);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 12px;
+    }
+    .rate-chip .g-logo { width: 16px; height: 16px; flex-shrink: 0; }
+    .rate-text { font-size: 12px; font-weight: 500; color: rgba(0,0,0,0.6); white-space: nowrap; }
+
+    .close-btn {
+      width: 36px; height: 36px;
+      background: rgba(0,0,0,0.05);
+      border: none;
+      border-bottom: 1px solid rgba(0,0,0,0.1);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .close-btn:hover { background: rgba(0,0,0,0.1); }
+    .close-btn:active { background: rgba(0,0,0,0.15); transform: scale(0.93); }
+    .close-btn svg {
+      width: 16px; height: 16px;
+      stroke: rgba(0,0,0,0.5); fill: none; stroke-width: 2; stroke-linecap: round;
+    }
+
+    /* ── Content card ── */
+    .content-card {
+      position: relative;
+      z-index: 10;
+      margin: 6px 16px 0;
+      background: rgba(255,255,255,0.4);
+      backdrop-filter: blur(48px);
+      -webkit-backdrop-filter: blur(48px);
+      border: 2px solid rgba(255,255,255,0.5);
+      border-radius: 32px;
+      padding: 8px;
+      box-shadow: 0 16px 40px rgba(3,20,13,0.10);
+      overflow: hidden;
+    }
+    .card-inner {
+      background: rgba(0,0,0,0.05);
+      border: 0.5px solid rgba(0,0,0,0.05);
+      border-radius: 24px;
+      padding: 24px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+    .amount-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+      text-align: center;
+    }
+    .amount-label { font-size: 14px; font-weight: 500; color: rgba(0,0,0,0.6); }
+    .amount-display {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      color: rgba(0,0,0,0.8);
+    }
+    .amount-currency { font-size: 24px; font-weight: 700; letter-spacing: -1.2px; }
+    .amount-value   { font-size: 48px; font-weight: 700; letter-spacing: -2.4px; line-height: 1; }
+    .amount-cents   { font-size: 24px; font-weight: 700; letter-spacing: -1.2px; }
+
+    /* Switch row */
+    .switch-row {
+      position: relative;
+      width: 100%;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 12px;
+    }
+    .switch-line {
+      position: absolute;
+      top: 50%; left: 70px; right: 70px;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(70,124,36,0.00) 0%, #467C24 50%, rgba(70,124,36,0.00) 100%);
+    }
+    .switch-btn {
+      position: relative;
+      z-index: 1;
+      width: 48px; height: 48px;
+      background: rgba(255,255,255,0.9);
+      border: 0.5px solid rgba(255,255,255,1);
+      border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+      padding: 4px;
+    }
+    .switch-btn:active { filter: brightness(0.95); }
+    .switch-btn.spinning { animation: spin180 0.55s cubic-bezier(0.4, 0, 0.2, 1); }
+    @keyframes spin180 {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(180deg); }
+    }
+
+    .converted-amount {
+      font-size: 24px;
+      font-weight: 700;
+      color: rgba(0,0,0,0.6);
+      text-align: center;
+      letter-spacing: -0.8px;
+      width: 100%;
+      transition: opacity 0.2s;
+    }
+    .converted-amount span.sym { font-size: 16px; letter-spacing: -0.5px; }
+    .converted-amount span.dec { font-size: 16px; letter-spacing: -0.5px; }
+
+    /* Tag carousel */
+    .tag {
+      height: 40px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .tag-track {
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .tag-item {
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .tag-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .tag-text { font-size: 14px; font-weight: 500; color: #477c25; white-space: nowrap; }
+
+    /* ── Bottom area ── */
+    .bottom-area {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: auto;
+      padding-top: 8px;
+    }
+
+    /* Account row */
+    .account-row {
+      width: 345px;
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 8px;
+      margin: 8px 0;
+      cursor: pointer;
+      border-radius: 12px;
+      transition: background 0.15s;
+    }
+    .account-row:hover  { background: rgba(0,0,0,0.04); }
+    .account-row:active { background: rgba(0,0,0,0.08); }
+
+    .flag {
+      width: 22px; height: 22px;
+      flex-shrink: 0;
+      font-size: 18px;
+      line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .account-info { flex: 1; display: flex; align-items: center; gap: 4px; }
+    .account-name { font-size: 14px; font-weight: 500; color: rgba(0,0,0,0.6); }
+    .chevron-icon {
+      width: 16px; height: 16px;
+      background: #4a9e2f;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .chevron-icon svg { width: 9px; height: 9px; fill: white; }
+    .account-balance { font-size: 14px; font-weight: 500; color: rgba(0,0,0,0.8); white-space: nowrap; }
+
+    /* CTA button */
+    .cta-btn {
+      width: 345px; height: 60px;
+      border: none;
+      background: #46882B;
+      border-radius: 20px;
+      color: white;
+      font-family: 'Rubik', sans-serif;
+      font-size: 16px; font-weight: 500;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      padding: 12px 24px;
+      box-shadow: 0px 16px 32px -8px rgba(0, 0, 0, 0.27);
+      transition: transform 0.15s, filter 0.15s;
+    }
+    /* Bottom-only border: 1px, white gradient 0%→100%→0% left to right */
+    .cta-btn::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,1) 50%, rgba(255,255,255,0) 100%);
+      border-radius: 0 0 20px 20px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    /* Localised dark spot on hover/press via ::before */
+    .cta-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(circle 80px at var(--x, 50%) var(--y, 50%), rgba(0,0,0,0.10) 0%, transparent 100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s;
+      z-index: 1;
+    }
+    .cta-btn:hover::before  { opacity: 1; }
+    .cta-btn:active::before { opacity: 1; }
+    .cta-btn:active { transform: scale(0.97); }
+    .cta-glow {
+      position: absolute;
+      bottom: -116px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 255px;
+      height: 129px;
+      pointer-events: none;
+    }
+    .cta-glow img {
+      position: absolute;
+      top: -40px; left: -40px;
+      width: 335px; height: 209px;
+      display: block;
+    }
+
+    /* ── Bottom sheet ── */
+    .sheet-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0);
+      z-index: 40;
+      pointer-events: none;
+      transition: background 0.3s;
+    }
+    .sheet-overlay.active {
+      background: rgba(0,0,0,0.35);
+      pointer-events: auto;
+    }
+    .bottom-sheet {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(235,242,232,0.96);
+      backdrop-filter: blur(40px);
+      -webkit-backdrop-filter: blur(40px);
+      border-radius: 28px 28px 0 0;
+      border-top: 1px solid rgba(255,255,255,0.6);
+      z-index: 45;
+      transform: translateY(100%);
+      transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      padding-bottom: 32px;
+    }
+    .bottom-sheet.open { transform: translateY(0); }
+    .sheet-handle {
+      width: 36px; height: 4px;
+      background: rgba(0,0,0,0.18);
+      border-radius: 2px;
+      margin: 12px auto 20px;
+    }
+    .sheet-title {
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 600;
+      font-size: 16px;
+      color: rgba(0,0,0,0.8);
+      padding: 0 24px 12px;
+    }
+    .sheet-account {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 24px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .sheet-account:hover  { background: rgba(0,0,0,0.04); }
+    .sheet-account:active { background: rgba(0,0,0,0.08); }
+    .sheet-account.selected { background: rgba(70,136,43,0.08); }
+    .sheet-account-flag { font-size: 20px; line-height: 1; width: 24px; text-align: center; flex-shrink: 0; }
+    .sheet-account-info { flex: 1; }
+    .sheet-account-name {
+      font-size: 14px; font-weight: 500;
+      color: rgba(0,0,0,0.8);
+      display: block;
+    }
+    .sheet-account-sub {
+      font-size: 12px; font-weight: 400;
+      color: rgba(0,0,0,0.5);
+      display: block;
+      margin-top: 1px;
+    }
+    .sheet-account-balance {
+      font-size: 14px; font-weight: 500;
+      color: rgba(0,0,0,0.8);
+      white-space: nowrap;
+    }
+    .sheet-check {
+      width: 20px; height: 20px;
+      background: #46882b;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .sheet-account.selected .sheet-check { opacity: 1; }
+    .sheet-check svg { width: 11px; height: 11px; }
+
+    /* ── Keypad ── */
+    .keypad {
+      width: 393px;
+      margin-top: 16px;
+      padding: 20px 38px 34px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.06) 100%);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .key-row { display: flex; gap: 6px; }
+    .key {
+      flex: 1; height: 50px;
+      background: rgba(0,0,0,0.08);
+      border: none;
+      border-bottom: 1px solid rgba(0,0,0,0.1);
+      border-radius: 18px;
+      font-family: -apple-system, 'SF Pro Rounded', 'SF Pro Display', BlinkMacSystemFont, sans-serif;
+      font-size: 23px; font-weight: 400;
+      color: rgba(0,0,0,0.7);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.1s, transform 0.1s;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .key:hover  { background: rgba(0,0,0,0.12); }
+    .key:active { background: rgba(0,0,0,0.18); transform: scale(0.94); }
+    .key.empty {
+      background: transparent; border-color: transparent;
+      cursor: default; pointer-events: none;
+    }
+    .key.backspace {
+      background: transparent; border-color: transparent;
+    }
+    .key.backspace:hover  { background: rgba(0,0,0,0.06); }
+    .key.backspace:active { background: rgba(0,0,0,0.12); transform: scale(0.94); }
+    .key.backspace svg { width: 26px; height: 20px; }
+
+    /* ── Toast ── */
+    .toast {
+      position: absolute;
+      bottom: 100px; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(20,20,20,0.88);
+      color: white;
+      font-size: 14px; font-weight: 500;
+      padding: 10px 20px;
+      border-radius: 20px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 100;
+      transition: opacity 0.25s, transform 0.25s;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ── Dim overlay (close) ── */
+    .dim-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0);
+      z-index: 50;
+      pointer-events: none;
+      transition: background 0.3s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .dim-overlay.active {
+      background: rgba(0,0,0,0.5);
+      pointer-events: auto;
+    }
+    .dim-overlay .dismiss-msg {
+      color: white;
+      font-size: 16px; font-weight: 500;
+      opacity: 0;
+      transform: scale(0.9);
+      transition: opacity 0.3s 0.15s, transform 0.3s 0.15s;
+    }
+    .dim-overlay.active .dismiss-msg {
+      opacity: 1; transform: scale(1);
+    }
+
+    /* ── Beneficiary cards ── */
+    .beneficiary-illustration {
+      position: relative;
+      width: 202px;
+      height: 205px;
+      flex-shrink: 0;
+    }
+    .bcard {
+      position: absolute;
+      width: 120px; height: 120px;
+      border-radius: 24px;
+      overflow: hidden;
+      border: 0.85px solid rgba(0,0,0,0);
+      padding: 4px;
+      background: rgba(0,0,0,0.1);
+    }
+    .bcard-bg {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      border-radius: 20px;
+      display: block;
+    }
+    .bcard-icon {
+      position: absolute;
+      bottom: 3px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 75px;
+      max-height: 75px;
+      width: auto;
+      height: auto;
+      display: block;
+    }
+    .bcard-1 { top: 0; left: 0; transform: rotate(-11deg); transform-origin: center; }
+    .bcard-2 { top: 36px; left: 60px; transform: rotate(12deg); transform-origin: center; }
+    .bcard-3 { top: 85px; left: 32px; }
+
+    /* Page 2 content card inner */
+    .benef-inner {
+      background: rgba(0,0,0,0.05);
+      border: 0.5px solid rgba(0,0,0,0.05);
+      border-radius: 24px;
+      padding: 40px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+      width: 100%;
+      flex-shrink: 0;
+    }
+    .benef-text { text-align: center; max-width: 281px; }
+    .benef-title {
+      font-size: 16px; font-weight: 500;
+      color: rgba(0,0,0,0.8);
+      line-height: 24px;
+      margin-bottom: 4px;
+    }
+    .benef-sub {
+      font-size: 14px; font-weight: 400;
+      color: rgba(0,0,0,0.6);
+      line-height: 20px;
+    }
+
+    /* ── Review page (page-3) ── */
+    .review-inner {
+      background: rgba(0,0,0,0.05);
+      border: 0.5px solid rgba(0,0,0,0.05);
+      border-radius: 24px;
+      padding: 28px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+    .review-avatar {
+      width: 64px; height: 64px;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #3a8f6b 0%, #1a4a2e 100%);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 500;
+      color: rgba(255,255,255,0.9);
+      margin-bottom: 10px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.15);
+      flex-shrink: 0;
+    }
+    .review-name {
+      font-size: 15px; font-weight: 500;
+      color: rgba(0,0,0,0.8);
+      margin-bottom: 3px;
+    }
+    .review-acct {
+      font-size: 11px; font-weight: 400;
+      color: rgba(0,0,0,0.4);
+      letter-spacing: 0.3px;
+      margin-bottom: 20px;
+    }
+    .review-rows {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    .review-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 0;
+    }
+    .review-row-label {
+      font-size: 13px; font-weight: 400;
+      color: rgba(0,0,0,0.45);
+    }
+    .review-row-value {
+      font-size: 13px; font-weight: 500;
+      color: rgba(0,0,0,0.7);
+    }
+    .review-row-value.highlight {
+      color: rgba(0,0,0,0.8);
+      font-size: 14px;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .info-icon {
+      width: 14px; height: 14px;
+      background: rgba(0,0,0,0.15);
+      border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 8px; font-weight: 700;
+      color: rgba(0,0,0,0.5);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .review-divider {
+      width: 100%;
+      height: 0.5px;
+      background: rgba(0,0,0,0.08);
+      margin: 2px 0;
+    }
+    /* ── Floating-label text field ── */
+    .fl-field {
+      position: relative;
+      width: 100%;
+      height: 56px;
+      background: rgba(255,255,255,0.3);
+      border: 0.5px solid rgba(255,255,255,0.6);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      cursor: text;
+      margin-top: 14px;
+      flex-shrink: 0;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .fl-field:focus-within {
+      background: rgba(255,255,255,0.45);
+      border-color: rgba(70,136,43,0.4);
+    }
+    .fl-field-inner {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      min-width: 0;
+    }
+    .fl-label {
+      font-family: 'Rubik', sans-serif;
+      font-size: 12px;
+      font-weight: 400;
+      color: rgba(0,0,0,0.4);
+      line-height: 1;
+      display: none;
+    }
+    .fl-field.has-value .fl-label,
+    .fl-field.is-focused .fl-label { display: block; }
+    .fl-input {
+      font-family: 'Rubik', sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      color: rgba(0,0,0,0.8);
+      background: transparent;
+      border: none;
+      outline: none;
+      width: 100%;
+      padding: 0;
+      line-height: 20px;
+    }
+    /* Placeholder: hide when focused (label takes over), show when empty+unfocused */
+    .fl-field:not(.has-value):not(.is-focused) .fl-input::placeholder { color: rgba(0,0,0,0.6); }
+    .fl-field.has-value .fl-input::placeholder,
+    .fl-field.is-focused .fl-input::placeholder { color: transparent; }
+
+    /* ── Success page (page-4) ── */
+    .success-card-top {
+      width: 100%;
+      border-radius: 20px 20px 0 0;
+      background: linear-gradient(160deg, #122b09 0%, #1e4a0f 45%, #2a6018 100%);
+      padding: 36px 20px 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .success-card-top::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(circle, rgba(255,255,255,0.08) 1px, transparent 1px);
+      background-size: 14px 14px;
+    }
+    .success-card-top::after {
+      content: '';
+      position: absolute;
+      bottom: -60px; left: 50%;
+      transform: translateX(-50%);
+      width: 300px; height: 120px;
+      background: radial-gradient(ellipse, rgba(80,180,60,0.25) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .success-avatars {
+      position: relative;
+      width: 120px; height: 72px;
+      z-index: 2;
+    }
+    .success-av-left {
+      position: absolute;
+      left: 0; top: 50%;
+      transform: translateY(-50%);
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(255,255,255,0.35);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .success-av-left img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .success-av-right {
+      position: absolute;
+      right: 0; top: 50%;
+      transform: translateY(-50%);
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #3a8f6b 0%, #1a4a2e 100%);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 500;
+      color: rgba(255,255,255,0.9);
+      border: 2px solid rgba(255,255,255,0.35);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .success-tick {
+      position: absolute;
+      left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+      width: 40px; height: 40px;
+      background: #22c55e;
+      border-radius: 50%;
+      border: 2.5px solid white;
+      display: flex; align-items: center; justify-content: center;
+      z-index: 3;
+      box-shadow: 0 4px 16px rgba(34,197,94,0.5);
+    }
+    @keyframes tickPop {
+      0%   { transform: translate(-50%,-50%) scale(0); opacity:0; }
+      60%  { transform: translate(-50%,-50%) scale(1.15); opacity:1; }
+      100% { transform: translate(-50%,-50%) scale(1); opacity:1; }
+    }
+    .page-4.visible .success-tick { animation: tickPop 0.45s cubic-bezier(0.34,1.45,0.64,1) 0.15s both; }
+
+    .success-card-body {
+      width: 100%;
+      background: rgba(255,255,255,0.65);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-radius: 0 0 20px 20px;
+      padding: 18px 20px 16px;
+    }
+    .success-dashed-divider {
+      width: 100%;
+      border: none;
+      border-top: 1.5px dashed rgba(0,0,0,0.12);
+      margin: 10px 0 6px;
+    }
+    .success-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 0;
+    }
+    .success-row-label { font-size: 12px; color: rgba(0,0,0,0.45); }
+    .success-row-value { font-size: 12px; font-weight: 500; color: rgba(0,0,0,0.7); }
+
+    .done-btn {
+      width: 345px; height: 52px;
+      background: rgba(255,255,255,0.65);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.8);
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+      border-radius: 18px;
+      font-family: 'Rubik', sans-serif;
+      font-size: 15px; font-weight: 500;
+      color: rgba(0,0,0,0.6);
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .done-btn:hover  { background: rgba(255,255,255,0.8); }
+    .done-btn:active { transform: scale(0.98); }
+
+    /* ── Flow selector (page-0) ── */
+    .selector-wrap {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      padding: 0 24px 56px;
+      gap: 20px;
+    }
+    .selector-heading {
+      font-size: 20px;
+      font-weight: 500;
+      color: rgba(0,0,0,0.72);
+      text-align: center;
+      line-height: 28px;
+    }
+    .selector-sub {
+      font-size: 13px;
+      font-weight: 400;
+      color: rgba(0,0,0,0.4);
+      text-align: center;
+      margin-top: -12px;
+    }
+    .selector-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+    .selector-option {
+      width: 100%;
+      padding: 18px 20px;
+      background: rgba(255,255,255,0.45);
+      backdrop-filter: blur(32px);
+      -webkit-backdrop-filter: blur(32px);
+      border: 1px solid rgba(255,255,255,0.65);
+      border-bottom: 1px solid rgba(0,0,0,0.07);
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.12s;
+      text-align: left;
+      box-shadow: 0 4px 16px rgba(3,20,13,0.06);
+    }
+    .selector-option:hover  { background: rgba(255,255,255,0.6); }
+    .selector-option:active { background: rgba(255,255,255,0.72); transform: scale(0.985); }
+    .selector-option-icon {
+      width: 42px; height: 42px;
+      background: linear-gradient(145deg, rgba(70,136,43,0.15), rgba(70,136,43,0.07));
+      border: 1px solid rgba(70,136,43,0.15);
+      border-radius: 13px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      font-size: 19px;
+    }
+    .selector-option-text { flex: 1; }
+    .selector-option-label {
+      font-size: 15px;
+      font-weight: 500;
+      color: rgba(0,0,0,0.75);
+      display: block;
+    }
+    .selector-option-desc {
+      font-size: 12px;
+      font-weight: 400;
+      color: rgba(0,0,0,0.4);
+      display: block;
+      margin-top: 2px;
+    }
+    .selector-option-arrow {
+      width: 26px; height: 26px;
+      background: #46882b;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(70,136,43,0.35);
+    }
+
+    /* ── Existing user: floating avatar grid ── */
+    .avatar-field {
+      position: relative;
+      width: 345px;
+      height: 420px;
+      flex-shrink: 0;
+    }
+    .av-item {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .av-bubble {
+      background: rgba(0,0,0,0.1);
+      border: 0.85px solid rgba(0,0,0,0);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.15s;
+    }
+    .av-bubble:hover  { transform: scale(1.07); }
+    .av-bubble:active { transform: scale(0.95); }
+    .av-bubble.large  { width: 108px; height: 108px; border-radius: 32px; padding: 6px; }
+    .av-bubble.medium { width: 64px;  height: 64px;  border-radius: 20px; padding: 4px; }
+    .av-bubble img.av-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      border-radius: inherit;
+    }
+    .av-bubble::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.2);
+      border-radius: inherit;
+    }
+    .av-initials {
+      position: relative;
+      z-index: 2;
+      font-family: 'Rubik', sans-serif;
+      font-weight: 500;
+      color: rgba(255,255,255,0.75);
+      text-align: center;
+    }
+    .av-bubble.large  .av-initials { font-size: 36px; }
+    .av-bubble.medium .av-initials { font-size: 20px; }
+    .av-name {
+      font-size: 10px;
+      font-weight: 500;
+      color: rgba(0,0,0,0.6);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      text-align: center;
+    }
+
+    /* Avatar scatter-in animations */
+    @keyframes avScatter {
+      from { transform: scale(0.4) translateY(30px); opacity: 0; }
+      to   { transform: scale(1)   translateY(0);    opacity: 1; }
+    }
+    .page-2b.visible .av-item { animation: avScatter 0.45s cubic-bezier(0.34, 1.45, 0.64, 1) both; }
+    .page-2b.visible .av-item:nth-child(1) { animation-delay: 0.04s; }
+    .page-2b.visible .av-item:nth-child(2) { animation-delay: 0.10s; }
+    .page-2b.visible .av-item:nth-child(3) { animation-delay: 0.16s; }
+    .page-2b.visible .av-item:nth-child(4) { animation-delay: 0.22s; }
+    .page-2b.visible .av-item:nth-child(5) { animation-delay: 0.28s; }
+    .page-2b.visible .av-item:nth-child(6) { animation-delay: 0.34s; }
+
+    /* Search bar */
+    .search-bar {
+      width: 100%;
+      height: 52px;
+      background: rgba(255,255,255,0.5);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.65);
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 16px;
+      cursor: text;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(3,20,13,0.06);
+    }
+    .search-bar-text {
+      font-size: 14px;
+      font-weight: 400;
+      color: rgba(0,0,0,0.35);
+      flex: 1;
+    }
+
+    /* ── Add Beneficiary bottom sheet ── */
+    .benef-sheet-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0);
+      z-index: 50;
+      pointer-events: none;
+      transition: background 0.35s;
+    }
+    .benef-sheet-overlay.active {
+      background: rgba(0,0,0,0.4);
+      pointer-events: auto;
+    }
+    .benef-sheet {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      background: #e8f0e2;
+      border-radius: 28px 28px 0 0;
+      border-top: 1px solid rgba(255,255,255,0.7);
+      z-index: 55;
+      transform: translateY(100%);
+      transition: transform 0.42s cubic-bezier(0.4, 0, 0.2, 1);
+      max-height: 94%;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+    .benef-sheet.open { transform: translateY(0); }
+
+    .benef-sheet-handle {
+      width: 36px; height: 4px;
+      background: rgba(0,0,0,0.18);
+      border-radius: 2px;
+      margin: 12px auto 0;
+    }
+
+    .benef-sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px 12px;
+    }
+    .benef-sheet-title {
+      font-size: 16px;
+      font-weight: 500;
+      color: rgba(0,0,0,0.6);
+    }
+    .benef-sheet-close {
+      width: 32px; height: 32px;
+      background: rgba(0,0,0,0.06);
+      border: none;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .benef-sheet-close:hover  { background: rgba(0,0,0,0.1); }
+    .benef-sheet-close:active { background: rgba(0,0,0,0.15); transform: scale(0.92); }
+
+    /* Green decorative hero */
+    .benef-hero {
+      margin: 0 16px;
+      height: 200px;
+      background: linear-gradient(160deg, #1c4210 0%, #2e6018 50%, #3a7520 100%);
+      border-radius: 20px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* botanical dot-pattern overlay */
+    .benef-hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(circle, rgba(255,255,255,0.07) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    /* leaf accents */
+    .benef-hero::after {
+      content: '';
+      position: absolute;
+      bottom: -20px; right: -20px;
+      width: 140px; height: 140px;
+      background: radial-gradient(ellipse, rgba(100,200,60,0.18) 0%, transparent 70%);
+      border-radius: 50%;
+    }
+
+    /* WhatsApp-style chat card */
+    .chat-card {
+      position: relative;
+      z-index: 2;
+      width: 200px;
+      background: #fff;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    }
+    .chat-card-header {
+      background: #075e54;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .chat-avatar {
+      width: 28px; height: 28px;
+      background: rgba(255,255,255,0.25);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .chat-header-name {
+      font-size: 12px;
+      font-weight: 500;
+      color: white;
+    }
+    .chat-body {
+      padding: 10px 12px 8px;
+      background: #e5ddd5;
+    }
+    .chat-bubble {
+      background: white;
+      border-radius: 0 10px 10px 10px;
+      padding: 8px 10px;
+      display: inline-block;
+      max-width: 100%;
+    }
+    .chat-bubble p {
+      font-family: 'Rubik', sans-serif;
+      font-size: 9px;
+      color: #303030;
+      line-height: 15px;
+    }
+    .chat-bubble p strong {
+      font-weight: 600;
+      color: #111;
+    }
+    .chat-time {
+      font-size: 8px;
+      color: rgba(0,0,0,0.45);
+      text-align: right;
+      margin-top: 3px;
+    }
+
+    /* plant accent left side */
+    .benef-plant {
+      position: absolute;
+      bottom: -4px; left: 10px;
+      z-index: 2;
+    }
+
+    /* Text section */
+    .benef-sheet-body {
+      padding: 20px 20px 8px;
+      margin-top: -80px;
+      position: relative;
+      z-index: 2;
+    }
+    .benef-sheet-heading {
+      font-size: 18px;
+      font-weight: 500;
+      color: #223e0e;
+      line-height: 26px;
+      margin-bottom: 6px;
+    }
+    .benef-sheet-desc {
+      font-size: 12px;
+      font-weight: 400;
+      color: #365c19;
+      line-height: 18px;
+    }
+
+    /* Upload area */
+    .upload-area {
+      margin: 14px 20px 0;
+      border: 1.5px dashed rgba(70,136,43,0.5);
+      background: rgba(255,255,255,0.45);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .upload-area:hover  { background: rgba(255,255,255,0.6); }
+    .upload-area:active { background: rgba(255,255,255,0.7); transform: scale(0.99); }
+    .upload-icon-wrap {
+      width: 40px; height: 40px;
+      background: rgba(70,136,43,0.12);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .upload-text-wrap { flex: 1; }
+    .upload-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: rgba(0,0,0,0.6);
+      display: block;
+    }
+    .upload-desc {
+      font-size: 11px;
+      font-weight: 400;
+      color: rgba(0,0,0,0.4);
+      display: block;
+      margin-top: 2px;
+      line-height: 15px;
+    }
+
+    /* OR divider */
+    .or-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 14px 20px;
+    }
+    .or-line {
+      flex: 1;
+      height: 1px;
+      background: rgba(0,0,0,0.12);
+    }
+    .or-text {
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(0,0,0,0.35);
+    }
+
+    /* Paste icon wrap (shared) */
+    .paste-icon-wrap {
+      width: 28px; height: 28px;
+      background: rgba(70,136,43,0.1);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Manual entry section */
+    .manual-entry {
+      margin: 8px 0 0;
+      padding: 22px 24px 32px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.4) 100%);
+      border-top: 0.5px solid rgba(255,255,255,0.6);
+      border-radius: 24px 24px 0 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .manual-entry:hover  { background: linear-gradient(180deg, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0.55) 100%); }
+    .manual-entry:active { background: linear-gradient(180deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0.65) 100%); }
+    .manual-sub-text {
+      font-size: 12px;
+      font-weight: 400;
+      color: rgba(0,0,0,0.6);
+      text-align: center;
+    }
+    .manual-cta-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .manual-cta-text {
+      font-size: 16px;
+      font-weight: 500;
+      color: #377410;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone" id="phone">
+
+    <!-- Background image -->
+    <div class="bg-layer">
+      <div class="bg-image"></div>
+    </div>
+
+    <!-- Page 0: Flow selector -->
+    <div class="page page-0" id="page-0">
+      <div class="bg-layer"><div class="bg-image"></div></div>
+      <div class="status-bar">
+        <span class="status-time" id="status-time-0">9:41</span>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="0.5"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="0.5"/><rect x="9" y="2.5" width="3" height="9.5" rx="0.5"/><rect x="13.5" y="0" width="3" height="12" rx="0.5"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M8 9.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z" fill="rgba(0,0,0,0.75)"/><path d="M8 6.5C9.7 6.5 11.2 7.2 12.3 8.3l1.4-1.4A7.5 7.5 0 0 0 8 4.5 7.5 7.5 0 0 0 2.3 6.9l1.4 1.4C4.8 7.2 6.3 6.5 8 6.5z" fill="rgba(0,0,0,0.75)"/><path d="M8 3.5c2.5 0 4.8 1 6.4 2.7l1.4-1.4A11.5 11.5 0 0 0 8 1.5 11.5 11.5 0 0 0 .2 4.8l1.4 1.4C3.2 4.5 5.5 3.5 8 3.5z" fill="rgba(0,0,0,0.75)"/></svg>
+          <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0" y="1" width="21" height="10" rx="2.5" stroke="rgba(0,0,0,0.75)" stroke-width="1" fill="none"/><rect x="22" y="4" width="3" height="4" rx="1.5" fill="rgba(0,0,0,0.4)"/><rect x="1.5" y="2.5" width="17" height="7" rx="1.5" fill="rgba(0,0,0,0.75)"/></svg>
+        </div>
+      </div>
+      <div class="header" style="position:relative;z-index:10;">
+        <span class="header-title" style="font-size:18px;">Send money</span>
+      </div>
+      <div class="selector-wrap">
+        <p class="selector-heading">How would you like to send?</p>
+        <p class="selector-sub">Choose your experience to continue</p>
+        <div class="selector-options">
+          <button class="selector-option" id="select-new-user">
+            <div class="selector-option-icon">🌱</div>
+            <div class="selector-option-text">
+              <span class="selector-option-label">New user</span>
+              <span class="selector-option-desc">First time sending money with Banyan</span>
+            </div>
+            <div class="selector-option-arrow">
+              <svg width="9" height="9" viewBox="0 0 9 9" fill="none"><path d="M3.5 2.5L5.5 4.5L3.5 6.5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </button>
+          <button class="selector-option" id="select-existing-user">
+            <div class="selector-option-icon">🌳</div>
+            <div class="selector-option-text">
+              <span class="selector-option-label">Existing user</span>
+              <span class="selector-option-desc">I have beneficiaries already saved</span>
+            </div>
+            <div class="selector-option-arrow">
+              <svg width="9" height="9" viewBox="0 0 9 9" fill="none"><path d="M3.5 2.5L5.5 4.5L3.5 6.5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div><!-- /page-0 -->
+
+    <!-- Page 1: Send money -->
+    <div class="page page-1" id="page-1">
+
+    <!-- Status bar -->
+    <div class="status-bar">
+      <span class="status-time" id="status-time">9:41</span>
+      <div class="status-icons">
+        <svg width="17" height="12" viewBox="0 0 17 12">
+          <rect x="0" y="8" width="3" height="4" rx="0.5"/>
+          <rect x="4.5" y="5.5" width="3" height="6.5" rx="0.5"/>
+          <rect x="9" y="2.5" width="3" height="9.5" rx="0.5"/>
+          <rect x="13.5" y="0" width="3" height="12" rx="0.5"/>
+        </svg>
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="none">
+          <path d="M8 9.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z" fill="rgba(0,0,0,0.75)"/>
+          <path d="M8 6.5C9.7 6.5 11.2 7.2 12.3 8.3l1.4-1.4A7.5 7.5 0 0 0 8 4.5 7.5 7.5 0 0 0 2.3 6.9l1.4 1.4C4.8 7.2 6.3 6.5 8 6.5z" fill="rgba(0,0,0,0.75)"/>
+          <path d="M8 3.5c2.5 0 4.8 1 6.4 2.7l1.4-1.4A11.5 11.5 0 0 0 8 1.5 11.5 11.5 0 0 0 .2 4.8l1.4 1.4C3.2 4.5 5.5 3.5 8 3.5z" fill="rgba(0,0,0,0.75)"/>
+        </svg>
+        <svg width="25" height="12" viewBox="0 0 25 12">
+          <rect x="0" y="1" width="21" height="10" rx="2.5" stroke="rgba(0,0,0,0.75)" stroke-width="1" fill="none"/>
+          <rect x="22" y="4" width="3" height="4" rx="1.5" fill="rgba(0,0,0,0.4)"/>
+          <rect x="1.5" y="2.5" width="17" height="7" rx="1.5" fill="rgba(0,0,0,0.75)"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <div class="header">
+      <span class="header-title">Send money</span>
+      <div class="header-right">
+        <div class="rate-chip">
+          <svg class="g-logo" viewBox="0 0 24 24">
+            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+          </svg>
+          <span class="rate-text">$1 = ₹ 91.78</span>
+        </div>
+        <button class="close-btn" id="close-btn" aria-label="Close">
+          <img src="https://www.figma.com/api/mcp/asset/744a265d-221b-4be0-a2f3-5e9731a31215" style="width:20px;height:20px;display:block;" alt="" />
+        </button>
+      </div>
+    </div>
+
+    <!-- Content card -->
+    <div class="content-card">
+      <div class="card-inner">
+        <div class="amount-section">
+          <p class="amount-label" id="amount-label">Enter amount</p>
+          <div class="amount-display">
+            <span class="amount-currency" id="amount-currency">$ </span>
+            <span class="amount-value"    id="amount-value">1000</span>
+            <span class="amount-cents"    id="amount-cents">.00</span>
+          </div>
+          <div class="switch-row">
+            <div class="switch-line"></div>
+            <button class="switch-btn" id="switch-btn" aria-label="Switch currencies">
+              <!-- Clip window: 40×40, clips the 88×88 asset to show just the icon, then rotate 90° -->
+              <div style="width:40px;height:40px;overflow:hidden;transform:rotate(90deg);position:relative;flex-shrink:0;">
+                <img src="https://www.figma.com/api/mcp/asset/43ecf388-b4f3-42e1-b0ff-54d12a22226d"
+                     style="width:88px;height:88px;position:absolute;top:-8px;left:-24px;display:block;" alt="" />
+              </div>
+            </button>
+          </div>
+        </div>
+        <p class="converted-amount" id="converted-amount">
+          <span class="sym">₹ </span>9,17,800<span class="dec">.00</span>
+        </p>
+      </div>
+      <div class="tag" style="margin-top: 8px;">
+        <div class="tag-track" id="tag-track">
+          <!-- Slide 1: Sending more -->
+          <div class="tag-item">
+            <svg viewBox="0 0 16 16" fill="none">
+              <polyline points="1,12 5,7 8,10 14,4" stroke="#477c25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <polyline points="10,4 14,4 14,8" stroke="#477c25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="tag-text">You are sending ₹ 12,879 more</span>
+          </div>
+          <!-- Slide 2: ETA -->
+          <div class="tag-item">
+            <svg viewBox="0 0 16 16" fill="none">
+              <circle cx="8" cy="8" r="6.25" stroke="#477c25" stroke-width="1.5"/>
+              <path d="M8 4.5V8L10.5 10" stroke="#477c25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="tag-text">ETA: 3 mins</span>
+          </div>
+          <!-- Slide 3: Free transfer -->
+          <div class="tag-item">
+            <svg viewBox="0 0 16 16" fill="none">
+              <rect x="1.75" y="4.75" width="12.5" height="8.5" rx="1.5" stroke="#477c25" stroke-width="1.5"/>
+              <path d="M5 4.75V3.5C5 2.67 5.67 2 6.5 2H9.5C10.33 2 11 2.67 11 3.5V4.75" stroke="#477c25" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M5.5 9L7 10.5L10.5 7" stroke="#477c25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="tag-text">This transfer is free</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom area -->
+    <div class="bottom-area">
+      <div class="account-row" id="account-row">
+        <div class="flag" role="img" aria-label="US flag">🇺🇸</div>
+        <div class="account-info">
+          <span class="account-name">USD Checking •• 3214</span>
+          <div class="chevron-icon">
+            <svg viewBox="0 0 9 9"><path d="M3.5 2.5L5.5 4.5L3.5 6.5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+          </div>
+        </div>
+        <span class="account-balance">$ 146,000.00</span>
+      </div>
+
+      <button class="cta-btn" id="cta-btn">
+        Send $1,000
+        <div class="cta-glow">
+          <img src="https://www.figma.com/api/mcp/asset/ca18c380-e789-4bdc-8bdf-33f26c95fd1e" alt="" />
+        </div>
+      </button>
+
+      <div class="keypad">
+        <div class="key-row">
+          <button class="key" data-key="1">1</button>
+          <button class="key" data-key="2">2</button>
+          <button class="key" data-key="3">3</button>
+        </div>
+        <div class="key-row">
+          <button class="key" data-key="4">4</button>
+          <button class="key" data-key="5">5</button>
+          <button class="key" data-key="6">6</button>
+        </div>
+        <div class="key-row">
+          <button class="key" data-key="7">7</button>
+          <button class="key" data-key="8">8</button>
+          <button class="key" data-key="9">9</button>
+        </div>
+        <div class="key-row">
+          <button class="key empty" aria-hidden="true"></button>
+          <button class="key" data-key="0">0</button>
+          <button class="key backspace" id="backspace-btn" aria-label="Backspace">
+            <svg width="26" height="20" viewBox="0 0 26 20" fill="none">
+              <path d="M9.5 2H23C24.1 2 25 2.9 25 4V16C25 17.1 24.1 18 23 18H9.5L2 10L9.5 2Z" stroke="rgba(0,0,0,0.55)" stroke-width="1.6" stroke-linejoin="round"/>
+              <line x1="14" y1="7.5" x2="19" y2="12.5" stroke="rgba(0,0,0,0.55)" stroke-width="1.6" stroke-linecap="round"/>
+              <line x1="19" y1="7.5" x2="14" y2="12.5" stroke="rgba(0,0,0,0.55)" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    </div><!-- /page-1 -->
+
+    <!-- Page 2: Beneficiary -->
+    <div class="page page-2" id="page-2">
+
+      <!-- Status bar (duplicate) -->
+      <div class="status-bar">
+        <span class="status-time" id="status-time-2">9:41</span>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="0.5"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="0.5"/><rect x="9" y="2.5" width="3" height="9.5" rx="0.5"/><rect x="13.5" y="0" width="3" height="12" rx="0.5"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M8 9.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z" fill="rgba(0,0,0,0.75)"/><path d="M8 6.5C9.7 6.5 11.2 7.2 12.3 8.3l1.4-1.4A7.5 7.5 0 0 0 8 4.5 7.5 7.5 0 0 0 2.3 6.9l1.4 1.4C4.8 7.2 6.3 6.5 8 6.5z" fill="rgba(0,0,0,0.75)"/><path d="M8 3.5c2.5 0 4.8 1 6.4 2.7l1.4-1.4A11.5 11.5 0 0 0 8 1.5 11.5 11.5 0 0 0 .2 4.8l1.4 1.4C3.2 4.5 5.5 3.5 8 3.5z" fill="rgba(0,0,0,0.75)"/></svg>
+          <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0" y="1" width="21" height="10" rx="2.5" stroke="rgba(0,0,0,0.75)" stroke-width="1" fill="none"/><rect x="22" y="4" width="3" height="4" rx="1.5" fill="rgba(0,0,0,0.4)"/><rect x="1.5" y="2.5" width="17" height="7" rx="1.5" fill="rgba(0,0,0,0.75)"/></svg>
+        </div>
+      </div>
+
+      <!-- Header: back + title + close -->
+      <div class="header">
+        <div style="display:flex;align-items:center;gap:12px;flex:1;">
+          <button id="back-btn" aria-label="Back" style="
+            width:36px;height:36px;flex-shrink:0;
+            background:rgba(0,0,0,0.1);
+            border:none;border-bottom:1px solid rgba(0,0,0,0.3);
+            border-radius:12px;
+            display:flex;align-items:center;justify-content:center;
+            cursor:pointer;transition:background 0.15s;">
+            <img src="https://www.figma.com/api/mcp/asset/10deac3e-130c-4013-8a8c-f59d4b13047e" style="width:16px;height:16px;display:block;" alt="" />
+          </button>
+          <span class="header-title" id="page2-title">Sending $1,000</span>
+        </div>
+        <button class="close-btn" id="close-btn-2" aria-label="Close" style="background:rgba(0,0,0,0.05);border:none;border-bottom:1px solid rgba(0,0,0,0.1);">
+          <img src="https://www.figma.com/api/mcp/asset/dff756e0-6d28-4069-a603-d12f28052bc4" style="width:20px;height:20px;display:block;" alt="" />
+        </button>
+      </div>
+
+      <!-- Content card -->
+      <div class="content-card">
+        <p style="font-size:14px;font-weight:500;color:rgba(0,0,0,0.6);text-align:center;padding:16px 8px 16px;">Who do you want to send money to?</p>
+        <div class="benef-inner">
+          <!-- Stacked card illustration -->
+          <div class="beneficiary-illustration">
+            <div class="bcard bcard-1">
+              <img class="bcard-bg" src="https://www.figma.com/api/mcp/asset/178b5887-313d-46f4-9321-fb61a1f5a298" alt="" />
+              <img class="bcard-icon" src="https://www.figma.com/api/mcp/asset/53c0b20e-ba91-45dc-94bf-f2870950462b" alt="" />
+            </div>
+            <div class="bcard bcard-2">
+              <img class="bcard-bg" src="https://www.figma.com/api/mcp/asset/ac7c9ba4-bf9e-43b2-8ed6-b6ae3d1499e2" alt="" />
+              <img class="bcard-icon" src="https://www.figma.com/api/mcp/asset/0c129534-41fb-4ba0-a404-933b9781e8c3" alt="" />
+            </div>
+            <div class="bcard bcard-3">
+              <img class="bcard-bg" src="https://www.figma.com/api/mcp/asset/45e957e9-8763-4278-857b-ce0877887afd" alt="" />
+              <img class="bcard-icon" src="https://www.figma.com/api/mcp/asset/9bf6eb33-abb6-4259-81f2-1027db85ae33" alt="" />
+            </div>
+          </div>
+          <!-- Text -->
+          <div class="benef-text">
+            <p class="benef-title">No beneficiary added yet</p>
+            <p class="benef-sub">Add new beneficiaries along with their bank details for future payments</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- CTA -->
+      <div style="margin-top:auto;padding:0 24px 40px;">
+        <button class="cta-btn" style="width:100%;" id="cta-btn-2">
+          Add your first beneficiary
+          <div class="cta-glow">
+            <img src="https://www.figma.com/api/mcp/asset/73c4b9d1-4005-44b4-bc3d-445bc10b19c7" alt="" />
+          </div>
+        </button>
+      </div>
+
+    </div><!-- /page-2 -->
+
+    <!-- Page 2b: Existing user – beneficiary selection -->
+    <div class="page page-2b" id="page-2b">
+
+      <div class="status-bar">
+        <span class="status-time" id="status-time-2b">9:41</span>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="0.5"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="0.5"/><rect x="9" y="2.5" width="3" height="9.5" rx="0.5"/><rect x="13.5" y="0" width="3" height="12" rx="0.5"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M8 9.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z" fill="rgba(0,0,0,0.75)"/><path d="M8 6.5C9.7 6.5 11.2 7.2 12.3 8.3l1.4-1.4A7.5 7.5 0 0 0 8 4.5 7.5 7.5 0 0 0 2.3 6.9l1.4 1.4C4.8 7.2 6.3 6.5 8 6.5z" fill="rgba(0,0,0,0.75)"/><path d="M8 3.5c2.5 0 4.8 1 6.4 2.7l1.4-1.4A11.5 11.5 0 0 0 8 1.5 11.5 11.5 0 0 0 .2 4.8l1.4 1.4C3.2 4.5 5.5 3.5 8 3.5z" fill="rgba(0,0,0,0.75)"/></svg>
+          <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0" y="1" width="21" height="10" rx="2.5" stroke="rgba(0,0,0,0.75)" stroke-width="1" fill="none"/><rect x="22" y="4" width="3" height="4" rx="1.5" fill="rgba(0,0,0,0.4)"/><rect x="1.5" y="2.5" width="17" height="7" rx="1.5" fill="rgba(0,0,0,0.75)"/></svg>
+        </div>
+      </div>
+
+      <div class="header">
+        <div style="display:flex;align-items:center;gap:12px;flex:1;">
+          <button id="back-btn-2b" aria-label="Back" style="width:36px;height:36px;flex-shrink:0;background:rgba(0,0,0,0.1);border:none;border-bottom:1px solid rgba(0,0,0,0.3);border-radius:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background 0.15s;">
+            <img src="https://www.figma.com/api/mcp/asset/10deac3e-130c-4013-8a8c-f59d4b13047e" style="width:16px;height:16px;display:block;" alt="" />
+          </button>
+          <span class="header-title" id="page2b-title">Sending $1,000</span>
+        </div>
+        <button class="close-btn" id="close-btn-2b" aria-label="Close" style="background:rgba(0,0,0,0.05);border:none;border-bottom:1px solid rgba(0,0,0,0.1);">
+          <img src="https://www.figma.com/api/mcp/asset/dff756e0-6d28-4069-a603-d12f28052bc4" style="width:20px;height:20px;display:block;" alt="" />
+        </button>
+      </div>
+
+      <!-- Content card -->
+      <div class="content-card">
+        <p style="font-size:14px;font-weight:500;color:rgba(0,0,0,0.6);text-align:center;padding:16px 8px 8px;">Who do you want to send money to?</p>
+        <div style="background:rgba(0,0,0,0.05);border:0.5px solid rgba(0,0,0,0.05);border-radius:24px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;">
+          <!-- Avatar field -->
+          <div class="avatar-field">
+            <!-- MS – Mansi Singh (large) -->
+            <div class="av-item" style="left:19px;top:59px;">
+              <div class="av-bubble large">
+                <img class="av-bg" src="https://www.figma.com/api/mcp/asset/adb6a280-e971-4342-bb90-dbc03956f19e" alt="" />
+                <span class="av-initials">MS</span>
+              </div>
+              <span class="av-name">Mansi Singh</span>
+            </div>
+            <!-- AK – Aamir Khan (medium) -->
+            <div class="av-item" style="left:168px;top:36px;">
+              <div class="av-bubble medium">
+                <img class="av-bg" src="https://www.figma.com/api/mcp/asset/0f62f4c8-bae6-4137-bad2-488f312e601a" alt="" />
+                <span class="av-initials">AK</span>
+              </div>
+              <span class="av-name">Aamir Khan</span>
+            </div>
+            <!-- JS – Junaid S (medium) -->
+            <div class="av-item" style="left:260px;top:134px;">
+              <div class="av-bubble medium">
+                <img class="av-bg" src="https://www.figma.com/api/mcp/asset/c22670b4-5440-47ad-8fbe-19c831fa8bfa" alt="" />
+                <span class="av-initials">JS</span>
+              </div>
+              <span class="av-name">Junaid S</span>
+            </div>
+            <!-- SR – Soumya Roy (medium) -->
+            <div class="av-item" style="left:127px;top:192px;">
+              <div class="av-bubble medium">
+                <img class="av-bg" src="https://www.figma.com/api/mcp/asset/a30cb4e3-3434-439e-9828-dd231b2b3910" alt="" />
+                <span class="av-initials">SR</span>
+              </div>
+              <span class="av-name">Soumya Roy</span>
+            </div>
+            <!-- NJ – Neha Jain (medium) -->
+            <div class="av-item" style="left:50px;top:281px;">
+              <div class="av-bubble medium">
+                <img class="av-bg" src="https://www.figma.com/api/mcp/asset/1931d201-e4c6-4ad1-b51d-b59b19ec700c" alt="" />
+                <span class="av-initials">NJ</span>
+              </div>
+              <span class="av-name">Neha Jain</span>
+            </div>
+            <!-- RR – Rohan Rathod (large) -->
+            <div class="av-item" style="left:204px;top:288px;">
+              <div class="av-bubble large">
+                <img class="av-bg" src="https://www.figma.com/api/mcp/asset/7e05e2b8-0936-4f59-ad55-ac30711efded" alt="" />
+                <span class="av-initials">RR</span>
+              </div>
+              <span class="av-name">Rohan Rathod</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search bar pinned to bottom -->
+      <div style="margin-top:auto;padding:12px 24px 40px;display:flex;justify-content:center;">
+        <div class="search-bar">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="7" cy="7" r="5" stroke="rgba(0,0,0,0.4)" stroke-width="1.5"/>
+            <path d="M11 11L14 14" stroke="rgba(0,0,0,0.4)" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span class="search-bar-text">Search all beneficiaries</span>
+        </div>
+      </div>
+
+    </div><!-- /page-2b -->
+
+    <!-- Page 3: Review transaction -->
+    <div class="page page-3" id="page-3">
+      <div class="status-bar">
+        <span class="status-time" id="status-time-3">9:41</span>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="0.5"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="0.5"/><rect x="9" y="2.5" width="3" height="9.5" rx="0.5"/><rect x="13.5" y="0" width="3" height="12" rx="0.5"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M8 9.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z" fill="rgba(0,0,0,0.75)"/><path d="M8 6.5C9.7 6.5 11.2 7.2 12.3 8.3l1.4-1.4A7.5 7.5 0 0 0 8 4.5 7.5 7.5 0 0 0 2.3 6.9l1.4 1.4C4.8 7.2 6.3 6.5 8 6.5z" fill="rgba(0,0,0,0.75)"/><path d="M8 3.5c2.5 0 4.8 1 6.4 2.7l1.4-1.4A11.5 11.5 0 0 0 8 1.5 11.5 11.5 0 0 0 .2 4.8l1.4 1.4C3.2 4.5 5.5 3.5 8 3.5z" fill="rgba(0,0,0,0.75)"/></svg>
+          <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0" y="1" width="21" height="10" rx="2.5" stroke="rgba(0,0,0,0.75)" stroke-width="1" fill="none"/><rect x="22" y="4" width="3" height="4" rx="1.5" fill="rgba(0,0,0,0.4)"/><rect x="1.5" y="2.5" width="17" height="7" rx="1.5" fill="rgba(0,0,0,0.75)"/></svg>
+        </div>
+      </div>
+      <div class="header">
+        <div style="display:flex;align-items:center;gap:12px;flex:1;">
+          <button id="back-btn-3" aria-label="Back" style="width:36px;height:36px;flex-shrink:0;background:rgba(0,0,0,0.1);border:none;border-bottom:1px solid rgba(0,0,0,0.3);border-radius:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+            <img src="https://www.figma.com/api/mcp/asset/10deac3e-130c-4013-8a8c-f59d4b13047e" style="width:16px;height:16px;display:block;" alt="" />
+          </button>
+          <span class="header-title" id="page3-title">Sending $1,000</span>
+        </div>
+        <button class="close-btn" id="close-btn-3" aria-label="Close" style="background:rgba(0,0,0,0.05);border:none;border-bottom:1px solid rgba(0,0,0,0.1);">
+          <img src="https://www.figma.com/api/mcp/asset/dff756e0-6d28-4069-a603-d12f28052bc4" style="width:20px;height:20px;display:block;" alt="" />
+        </button>
+      </div>
+
+      <div class="content-card">
+        <p style="font-size:14px;font-weight:500;color:rgba(0,0,0,0.6);text-align:center;padding:16px 8px 8px;">Review the transaction</p>
+        <div class="review-inner">
+          <div class="review-avatar" id="review-avatar">RR</div>
+          <p class="review-name" id="review-name">Rohan Rathod</p>
+          <p class="review-acct" id="review-acct">•••• •••• 7654</p>
+          <div class="review-rows">
+            <div class="review-row">
+              <span class="review-row-label">You sent</span>
+              <span class="review-row-value" id="review-sent">$1,000.00</span>
+            </div>
+            <div class="review-row">
+              <span class="review-row-label">Banyan's fees</span>
+              <span class="review-row-value" style="color:#46882b;">Free</span>
+            </div>
+            <div class="review-divider"></div>
+            <div class="review-row">
+              <span class="review-row-label" id="review-receives-label">Rohan receives</span>
+              <span class="review-row-value highlight" id="review-receives">₹ 9,17,800.00 <span class="info-icon">i</span></span>
+            </div>
+          </div>
+          <div class="fl-field" id="notes-field">
+            <div class="fl-field-inner">
+              <span class="fl-label">Notes (optional)</span>
+              <input class="fl-input" id="review-notes-input" type="text" placeholder="Notes (optional)" autocomplete="off" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:auto;padding:0 24px 40px;">
+        <button class="cta-btn" style="width:100%;" id="review-proceed-btn">
+          Review and proceed
+          <div class="cta-glow"><img src="https://www.figma.com/api/mcp/asset/ca18c380-e789-4bdc-8bdf-33f26c95fd1e" alt="" /></div>
+        </button>
+      </div>
+    </div><!-- /page-3 -->
+
+    <!-- Page 4: Success / Receipt -->
+    <div class="page page-4" id="page-4">
+      <div class="status-bar">
+        <span class="status-time" id="status-time-4">9:41</span>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="0.5"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="0.5"/><rect x="9" y="2.5" width="3" height="9.5" rx="0.5"/><rect x="13.5" y="0" width="3" height="12" rx="0.5"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M8 9.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z" fill="rgba(0,0,0,0.75)"/><path d="M8 6.5C9.7 6.5 11.2 7.2 12.3 8.3l1.4-1.4A7.5 7.5 0 0 0 8 4.5 7.5 7.5 0 0 0 2.3 6.9l1.4 1.4C4.8 7.2 6.3 6.5 8 6.5z" fill="rgba(0,0,0,0.75)"/><path d="M8 3.5c2.5 0 4.8 1 6.4 2.7l1.4-1.4A11.5 11.5 0 0 0 8 1.5 11.5 11.5 0 0 0 .2 4.8l1.4 1.4C3.2 4.5 5.5 3.5 8 3.5z" fill="rgba(0,0,0,0.75)"/></svg>
+          <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0" y="1" width="21" height="10" rx="2.5" stroke="rgba(0,0,0,0.75)" stroke-width="1" fill="none"/><rect x="22" y="4" width="3" height="4" rx="1.5" fill="rgba(0,0,0,0.4)"/><rect x="1.5" y="2.5" width="17" height="7" rx="1.5" fill="rgba(0,0,0,0.75)"/></svg>
+        </div>
+      </div>
+      <div class="header">
+        <span class="header-title" id="page4-title">$1,000 sent to Rohan</span>
+        <button class="close-btn" id="close-btn-4" aria-label="Close" style="background:rgba(0,0,0,0.05);border:none;border-bottom:1px solid rgba(0,0,0,0.1);">
+          <img src="https://www.figma.com/api/mcp/asset/dff756e0-6d28-4069-a603-d12f28052bc4" style="width:20px;height:20px;display:block;" alt="" />
+        </button>
+      </div>
+
+      <div class="content-card" style="overflow:visible;">
+        <div style="background:rgba(0,0,0,0.05);border:0.5px solid rgba(0,0,0,0.05);border-radius:24px;overflow:hidden;">
+          <!-- Dark green top -->
+          <div class="success-card-top">
+            <div class="success-avatars">
+              <!-- Sender photo (left) -->
+              <div class="success-av-left">
+                <img id="success-av-img" src="https://www.figma.com/api/mcp/asset/0f62f4c8-bae6-4137-bad2-488f312e601a" alt="" />
+              </div>
+              <!-- Green tick (center) -->
+              <div class="success-tick">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <path d="M4 10L8 14L16 6" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <!-- Recipient initials (right) -->
+              <div class="success-av-right" id="success-av-initials">RR</div>
+            </div>
+          </div>
+          <!-- Body -->
+          <div class="success-card-body">
+            <div class="review-rows">
+              <div class="review-row">
+                <span class="review-row-label">You sent</span>
+                <span class="review-row-value" id="success-sent">$1,000.00</span>
+              </div>
+              <div class="review-row">
+                <span class="review-row-label">Banyan's fees</span>
+                <span class="review-row-value" style="color:#46882b;">Free</span>
+              </div>
+              <div class="review-divider"></div>
+              <div class="review-row">
+                <span class="review-row-label" id="success-receives-label">Rohan receives</span>
+                <span class="review-row-value highlight" id="success-receives" style="display:flex;align-items:center;gap:4px;">₹ 9,17,800.00 <span class="info-icon">i</span></span>
+              </div>
+            </div>
+            <div class="success-dashed-divider"></div>
+            <div class="success-row">
+              <span class="success-row-label">Paid to</span>
+              <span class="success-row-value" id="success-paid-to">Rohan Rathod</span>
+            </div>
+            <div class="success-row">
+              <span class="success-row-label">Transaction ID</span>
+              <span class="success-row-value">#0976543456787</span>
+            </div>
+            <div class="success-row">
+              <span class="success-row-label">Notes</span>
+              <span class="success-row-value" id="success-notes">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:auto;padding:0 24px 16px;display:flex;flex-direction:column;gap:12px;align-items:center;">
+        <button class="done-btn" id="done-btn">Done</button>
+        <button class="cta-btn" style="width:345px;" id="share-btn">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="margin-right:8px;flex-shrink:0;">
+            <circle cx="12" cy="3" r="1.5" stroke="white" stroke-width="1.4"/>
+            <circle cx="12" cy="13" r="1.5" stroke="white" stroke-width="1.4"/>
+            <circle cx="4"  cy="8"  r="1.5" stroke="white" stroke-width="1.4"/>
+            <line x1="10.7" y1="3.7"  x2="5.3" y2="7.3"  stroke="white" stroke-width="1.4" stroke-linecap="round"/>
+            <line x1="10.7" y1="12.3" x2="5.3" y2="8.7"  stroke="white" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          Share receipt
+          <div class="cta-glow"><img src="https://www.figma.com/api/mcp/asset/ca18c380-e789-4bdc-8bdf-33f26c95fd1e" alt="" /></div>
+        </button>
+      </div>
+    </div><!-- /page-4 -->
+
+    <!-- Account bottom sheet -->
+    <div class="sheet-overlay" id="sheet-overlay"></div>
+    <div class="bottom-sheet" id="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-title">Select account</div>
+
+      <div class="sheet-account selected" data-idx="0">
+        <span class="sheet-account-flag">🇺🇸</span>
+        <div class="sheet-account-info">
+          <span class="sheet-account-name">USD Checking •• 3214</span>
+          <span class="sheet-account-sub">Chase Bank</span>
+        </div>
+        <span class="sheet-account-balance">$146,000.00</span>
+        <div class="sheet-check">
+          <svg viewBox="0 0 11 9" fill="none"><path d="M1 4.5L4 7.5L10 1" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+
+      <div class="sheet-account" data-idx="1">
+        <span class="sheet-account-flag">🇺🇸</span>
+        <div class="sheet-account-info">
+          <span class="sheet-account-name">USD Savings •• 8891</span>
+          <span class="sheet-account-sub">Chase Bank</span>
+        </div>
+        <span class="sheet-account-balance">$52,300.00</span>
+        <div class="sheet-check">
+          <svg viewBox="0 0 11 9" fill="none"><path d="M1 4.5L4 7.5L10 1" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+
+      <div class="sheet-account" data-idx="2">
+        <span class="sheet-account-flag">🇬🇧</span>
+        <div class="sheet-account-info">
+          <span class="sheet-account-name">GBP Account •• 4422</span>
+          <span class="sheet-account-sub">Barclays</span>
+        </div>
+        <span class="sheet-account-balance">£8,750.00</span>
+        <div class="sheet-check">
+          <svg viewBox="0 0 11 9" fill="none"><path d="M1 4.5L4 7.5L10 1" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Beneficiary bottom sheet -->
+    <div class="benef-sheet-overlay" id="benef-sheet-overlay"></div>
+    <div class="benef-sheet" id="benef-sheet">
+      <div class="benef-sheet-handle"></div>
+
+      <!-- Sheet header -->
+      <div class="benef-sheet-header">
+        <span class="benef-sheet-title">Add a beneficiary</span>
+        <button class="benef-sheet-close" id="benef-sheet-close" aria-label="Close">
+          <img src="https://www.figma.com/api/mcp/asset/9fed6cb2-4457-4ff0-8ab8-8c2fb5454ffa" style="width:16px;height:16px;display:block;" alt="" />
+        </button>
+      </div>
+
+      <!-- Hero image -->
+      <img src="bank-account-image.png" alt="Bank account details" style="width:100%;display:block;" />
+
+      <!-- Body text -->
+      <div class="benef-sheet-body">
+        <p class="benef-sheet-heading">Have a screenshot or the details in a message?</p>
+        <p class="benef-sheet-desc">Paste or upload it below and we will automatically create the beneficiary for you</p>
+      </div>
+
+      <!-- Upload area -->
+      <div class="upload-area" id="upload-area">
+        <div class="upload-icon-wrap">
+          <img src="https://www.figma.com/api/mcp/asset/41ef2e28-ab69-47f0-b94c-d36cce311e31" style="width:22px;height:22px;display:block;" alt="" />
+        </div>
+        <div class="upload-text-wrap">
+          <span class="upload-title">Upload an image</span>
+          <span class="upload-desc">PNG, JPG, screenshots accepted</span>
+        </div>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M6 4L10 8L6 12" stroke="rgba(0,0,0,0.3)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- OR divider -->
+      <div class="or-divider">
+        <div class="or-line"></div>
+        <span class="or-text">OR</span>
+        <div class="or-line"></div>
+      </div>
+
+      <!-- Paste input row -->
+      <div class="fl-field" id="paste-field" style="margin: 0 20px 28px; width: calc(100% - 40px);">
+        <div class="fl-field-inner">
+          <span class="fl-label">Account details</span>
+          <input class="fl-input" id="paste-input" type="text" placeholder="Paste your account details" autocomplete="off" />
+        </div>
+        <div class="paste-icon-wrap" style="flex-shrink:0;margin-left:8px;">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+            <rect x="4" y="2" width="9" height="11" rx="1.5" stroke="rgba(70,136,43,0.7)" stroke-width="1.3"/>
+            <rect x="2" y="4" width="9" height="11" rx="1.5" fill="rgba(255,255,255,0.9)" stroke="rgba(70,136,43,0.7)" stroke-width="1.3"/>
+            <line x1="5" y1="7.5" x2="9" y2="7.5" stroke="rgba(70,136,43,0.7)" stroke-width="1.1" stroke-linecap="round"/>
+            <line x1="5" y1="9.5" x2="8" y2="9.5" stroke="rgba(70,136,43,0.7)" stroke-width="1.1" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Manual entry -->
+      <div class="manual-entry" id="manual-entry-btn">
+        <span class="manual-sub-text">Have the details written down on paper?</span>
+        <div class="manual-cta-row">
+          <span class="manual-cta-text">Enter account details manually</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M6 4L10 8L6 12" stroke="#377410" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M10 4L14 8L10 12" stroke="#377410" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast notification -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Dim overlay (close) -->
+    <div class="dim-overlay" id="dim-overlay">
+      <p class="dismiss-msg">Tap to return</p>
+    </div>
+
+  </div>
+
+  <script>
+    const RATE = 91.78;
+
+    // rawCents: integer representing the dollar amount in cents
+    // e.g. 100000 = $1000.00
+    let rawCents = 100000;
+    let mode = 'usd'; // 'usd' | 'inr'
+
+    // ── Formatters ──────────────────────────────────────────
+
+    function formatUSD(cents) {
+      const dollars = Math.floor(cents / 100);
+      const c = cents % 100;
+      return [dollars.toLocaleString('en-US'), String(c).padStart(2, '0')];
+    }
+
+    function formatINR(paise) {
+      const rupees = Math.floor(paise / 100);
+      const p = paise % 100;
+      // Indian numbering: ...XX,XX,XXX
+      const s = String(rupees);
+      let formatted;
+      if (s.length <= 3) {
+        formatted = s;
+      } else {
+        const last3 = s.slice(-3);
+        let rest = s.slice(0, -3);
+        const parts = [];
+        while (rest.length > 2) { parts.unshift(rest.slice(-2)); rest = rest.slice(0, -2); }
+        if (rest) parts.unshift(rest);
+        formatted = parts.join(',') + ',' + last3;
+      }
+      return [formatted, String(p).padStart(2, '0')];
+    }
+
+    // ── Update display ────────────────────────────────────
+
+    function updateDisplay() {
+      const inrPaise = Math.round(rawCents * RATE);
+      const [usdInt, usdDec] = formatUSD(rawCents);
+      const [inrInt, inrDec] = formatINR(inrPaise);
+
+      const amountCur   = document.getElementById('amount-currency');
+      const amountVal   = document.getElementById('amount-value');
+      const amountCents = document.getElementById('amount-cents');
+      const converted   = document.getElementById('converted-amount');
+      const ctaBtn      = document.getElementById('cta-btn');
+
+      if (mode === 'usd') {
+        amountCur.textContent   = '$ ';
+        amountVal.textContent   = usdInt;
+        amountCents.textContent = '.' + usdDec;
+        converted.innerHTML     = `<span class="sym">₹ </span>${inrInt}<span class="dec">.${inrDec}</span>`;
+        ctaBtn.textContent      = `Send $${usdInt}`;
+      } else {
+        amountCur.textContent   = '₹ ';
+        amountVal.textContent   = inrInt;
+        amountCents.textContent = '.' + inrDec;
+        converted.innerHTML     = `<span class="sym">$ </span>${usdInt}<span class="dec">.${usdDec}</span>`;
+        ctaBtn.textContent      = `Send ₹${inrInt}`;
+      }
+    }
+
+    // ── Keypad ────────────────────────────────────────────
+
+    function appendDigit(d) {
+      // Work in USD cents regardless of mode display
+      const newCents = parseInt(String(rawCents) + d, 10);
+      if (newCents > 99999999) return; // cap at ~$999,999.99
+      rawCents = newCents;
+      updateDisplay();
+    }
+
+    function backspace() {
+      const s = String(rawCents);
+      rawCents = s.length > 1 ? parseInt(s.slice(0, -1), 10) : 0;
+      updateDisplay();
+    }
+
+    document.querySelectorAll('.key[data-key]').forEach(btn => {
+      btn.addEventListener('click', () => appendDigit(btn.dataset.key));
+    });
+    document.getElementById('backspace-btn').addEventListener('click', backspace);
+
+    // Long-press backspace to clear
+    let clearTimer;
+    const bsBtn = document.getElementById('backspace-btn');
+    bsBtn.addEventListener('mousedown', () => { clearTimer = setTimeout(() => { rawCents = 0; updateDisplay(); showToast('Amount cleared'); }, 700); });
+    bsBtn.addEventListener('mouseup',   () => clearTimeout(clearTimer));
+    bsBtn.addEventListener('mouseleave',() => clearTimeout(clearTimer));
+
+    // ── Switch ────────────────────────────────────────────
+
+    document.getElementById('switch-btn').addEventListener('click', function() {
+      mode = (mode === 'usd') ? 'inr' : 'usd';
+      this.classList.add('spinning');
+      this.addEventListener('animationend', () => this.classList.remove('spinning'), { once: true });
+      updateDisplay();
+    });
+
+    // ── Close ─────────────────────────────────────────────
+
+    const dimOverlay = document.getElementById('dim-overlay');
+    document.getElementById('close-btn').addEventListener('click', () => {
+      dimOverlay.classList.add('active');
+    });
+    dimOverlay.addEventListener('click', () => {
+      dimOverlay.classList.remove('active');
+    });
+
+    // ── Page switching ────────────────────────────────────
+
+    const page0 = document.getElementById('page-0');
+    const page1 = document.getElementById('page-1');
+    const page2 = document.getElementById('page-2');
+    const page2b = document.getElementById('page-2b');
+
+    let userType = 'new'; // 'new' | 'existing'
+
+    // Start on page 0
+    page0.classList.add('visible');
+
+    function goToPage1(type) {
+      userType = type;
+      page0.classList.remove('visible');
+      page1.classList.add('visible');
+    }
+    function goToPage2() {
+      const [usdInt] = formatUSD(rawCents);
+      page1.classList.remove('visible');
+      if (userType === 'existing') {
+        document.getElementById('page2b-title').textContent = `Sending $${usdInt}`;
+        page2b.classList.remove('visible');
+        void page2b.offsetWidth;
+        page2b.classList.add('visible');
+      } else {
+        document.getElementById('page2-title').textContent = `Sending $${usdInt}`;
+        page2.classList.remove('visible');
+        void page2.offsetWidth;
+        page2.classList.add('visible');
+      }
+    }
+    function backToPage1() {
+      page2.classList.remove('visible');
+      page2b.classList.remove('visible');
+      page1.classList.add('visible');
+    }
+    function backToPage0() {
+      page1.classList.remove('visible');
+      page0.classList.add('visible');
+    }
+
+    document.getElementById('select-new-user').addEventListener('click', () => goToPage1('new'));
+    document.getElementById('select-existing-user').addEventListener('click', () => goToPage1('existing'));
+    document.getElementById('cta-btn').addEventListener('click', goToPage2);
+    document.getElementById('back-btn').addEventListener('click', backToPage1);
+    document.getElementById('close-btn-2').addEventListener('click', backToPage1);
+    document.getElementById('back-btn-2b').addEventListener('click', backToPage1);
+    document.getElementById('close-btn-2b').addEventListener('click', backToPage0);
+
+    // Beneficiary data matching the avatar cards
+    const beneficiaries = [
+      { initials: 'MS', name: 'Mansi Singh',  acct: '9876543210123456', bg: 'https://www.figma.com/api/mcp/asset/adb6a280-e971-4342-bb90-dbc03956f19e' },
+      { initials: 'AK', name: 'Aamir Khan',   acct: '1111222233334444', bg: 'https://www.figma.com/api/mcp/asset/0f62f4c8-bae6-4137-bad2-488f312e601a' },
+      { initials: 'JS', name: 'Junaid S',     acct: '5555666677778888', bg: 'https://www.figma.com/api/mcp/asset/c22670b4-5440-47ad-8fbe-19c831fa8bfa' },
+      { initials: 'SR', name: 'Soumya Roy',   acct: '9999000011112222', bg: 'https://www.figma.com/api/mcp/asset/a30cb4e3-3434-439e-9828-dd231b2b3910' },
+      { initials: 'NJ', name: 'Neha Jain',    acct: '3333444455556666', bg: 'https://www.figma.com/api/mcp/asset/1931d201-e4c6-4ad1-b51d-b59b19ec700c' },
+      { initials: 'RR', name: 'Rohan Rathod', acct: '1234567890987654', bg: 'https://www.figma.com/api/mcp/asset/7e05e2b8-0936-4f59-ad55-ac30711efded' },
+    ];
+    let selectedBeneficiary = beneficiaries[5]; // default RR
+
+    const page3 = document.getElementById('page-3');
+    const page4 = document.getElementById('page-4');
+
+    function goToPage3(benef) {
+      selectedBeneficiary = benef;
+      const [usdInt, usdDec] = formatUSD(rawCents);
+      const inrPaise = Math.round(rawCents * RATE);
+      const [inrInt, inrDec] = formatINR(inrPaise);
+
+      document.getElementById('page3-title').textContent = `Sending $${usdInt}`;
+      document.getElementById('review-avatar').textContent = benef.initials;
+      document.getElementById('review-name').textContent = benef.name;
+      document.getElementById('review-sent').textContent = `$${usdInt}.${usdDec}`;
+      document.getElementById('review-receives-label').textContent = `${benef.name.split(' ')[0]} receives`;
+      document.getElementById('review-receives').textContent = `₹ ${inrInt}.${inrDec}`;
+
+      page2b.classList.remove('visible');
+      void page3.offsetWidth;
+      page3.classList.add('visible');
+    }
+
+    function goToPage4() {
+      const [usdInt, usdDec] = formatUSD(rawCents);
+      const inrPaise = Math.round(rawCents * RATE);
+      const [inrInt, inrDec] = formatINR(inrPaise);
+      const notes = document.getElementById('review-notes-input').value.trim();
+
+      document.getElementById('page4-title').textContent = `$${usdInt} sent to ${selectedBeneficiary.name.split(' ')[0]}`;
+      document.getElementById('success-av-initials').textContent = selectedBeneficiary.initials;
+      document.getElementById('success-av-img').src = selectedBeneficiary.bg;
+      document.getElementById('success-sent').textContent = `$${usdInt}.${usdDec}`;
+      document.getElementById('success-receives-label').textContent = `${selectedBeneficiary.name.split(' ')[0]} receives`;
+      document.getElementById('success-receives').innerHTML = `₹ ${inrInt}.${inrDec} <span class="info-icon">i</span>`;
+      document.getElementById('success-paid-to').textContent = selectedBeneficiary.name;
+      document.getElementById('success-notes').textContent = notes || '—';
+
+      page3.classList.remove('visible');
+      void page4.offsetWidth;
+      page4.classList.add('visible');
+    }
+
+    // Avatar taps → review page
+    document.querySelectorAll('#page-2b .av-item').forEach((el, i) => {
+      el.addEventListener('click', () => goToPage3(beneficiaries[i]));
+    });
+
+    document.getElementById('review-proceed-btn').addEventListener('click', goToPage4);
+    document.getElementById('back-btn-3').addEventListener('click', () => {
+      page3.classList.remove('visible');
+      page2b.classList.add('visible');
+    });
+    document.getElementById('close-btn-3').addEventListener('click', backToPage0);
+    document.getElementById('close-btn-4').addEventListener('click', backToPage0);
+    document.getElementById('done-btn').addEventListener('click', backToPage0);
+    document.getElementById('share-btn').addEventListener('click', () => showToast('Receipt shared!'));
+    // ── Add Beneficiary sheet ─────────────────────────────
+    const benefSheetOverlay = document.getElementById('benef-sheet-overlay');
+    const benefSheet        = document.getElementById('benef-sheet');
+
+    function openBenefSheet() {
+      benefSheetOverlay.classList.add('active');
+      benefSheet.classList.add('open');
+    }
+    function closeBenefSheet() {
+      benefSheetOverlay.classList.remove('active');
+      benefSheet.classList.remove('open');
+    }
+
+    document.getElementById('cta-btn-2').addEventListener('click', openBenefSheet);
+    benefSheetOverlay.addEventListener('click', closeBenefSheet);
+    document.getElementById('benef-sheet-close').addEventListener('click', closeBenefSheet);
+    document.getElementById('upload-area').addEventListener('click', () => {
+      showToast('Upload coming soon');
+    });
+    document.getElementById('manual-entry-btn').addEventListener('click', () => {
+      showToast('Manual entry coming soon');
+    });
+
+    // ── Account bottom sheet ──────────────────────────────
+
+    const sheetOverlay  = document.getElementById('sheet-overlay');
+    const bottomSheet   = document.getElementById('bottom-sheet');
+    const sheetAccounts = document.querySelectorAll('.sheet-account');
+
+    const accountData = [
+      { flag: '🇺🇸', name: 'USD Checking •• 3214', balance: '$146,000.00' },
+      { flag: '🇺🇸', name: 'USD Savings •• 8891',  balance: '$52,300.00'  },
+      { flag: '🇬🇧', name: 'GBP Account •• 4422',  balance: '£8,750.00'   },
+    ];
+    let selectedIdx = 0;
+
+    function openSheet() {
+      sheetOverlay.classList.add('active');
+      bottomSheet.classList.add('open');
+    }
+    function closeSheet() {
+      sheetOverlay.classList.remove('active');
+      bottomSheet.classList.remove('open');
+    }
+
+    document.getElementById('account-row').addEventListener('click', openSheet);
+    sheetOverlay.addEventListener('click', closeSheet);
+
+    sheetAccounts.forEach(el => {
+      el.addEventListener('click', () => {
+        const idx = parseInt(el.dataset.idx);
+        selectedIdx = idx;
+        sheetAccounts.forEach(a => a.classList.remove('selected'));
+        el.classList.add('selected');
+        // Update header account row
+        const acct = accountData[idx];
+        document.querySelector('.flag').textContent = acct.flag;
+        document.querySelector('.account-name').textContent = acct.name;
+        document.querySelector('.account-balance').textContent = acct.balance;
+        setTimeout(closeSheet, 200);
+      });
+    });
+
+    // ── Toast helper ──────────────────────────────────────
+
+    let toastTimer;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    // ── Tag carousel ─────────────────────────────────────
+
+    let tagIndex = 0;
+    const tagTrack = document.getElementById('tag-track');
+    const TAG_COUNT = 3;
+
+    setInterval(() => {
+      tagIndex = (tagIndex + 1) % TAG_COUNT;
+      tagTrack.style.transform = `translateY(-${tagIndex * 40}px)`;
+    }, 3000);
+
+    // ── Live clock ────────────────────────────────────────
+
+    function updateClock() {
+      const now = new Date();
+      const h = now.getHours() % 12 || 12;
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const t = `${h}:${m}`;
+      document.getElementById('status-time').textContent = t;
+      document.getElementById('status-time-0').textContent = t;
+      document.getElementById('status-time-2b').textContent = t;
+      document.getElementById('status-time-3').textContent = t;
+      document.getElementById('status-time-4').textContent = t;
+    }
+    updateClock();
+    setInterval(updateClock, 10000);
+
+    // ── CTA localised press highlight ────────────────────
+    document.querySelectorAll('.cta-btn').forEach(btn => {
+      const setPos = (x, y) => {
+        const r = btn.getBoundingClientRect();
+        btn.style.setProperty('--x', ((x - r.left) / r.width  * 100) + '%');
+        btn.style.setProperty('--y', ((y - r.top)  / r.height * 100) + '%');
+      };
+      btn.addEventListener('mousemove',  e => setPos(e.clientX, e.clientY));
+      btn.addEventListener('touchstart', e => {
+        const t = e.touches[0];
+        setPos(t.clientX, t.clientY);
+      }, { passive: true });
+      btn.addEventListener('touchmove',  e => {
+        const t = e.touches[0];
+        setPos(t.clientX, t.clientY);
+      }, { passive: true });
+    });
+
+    // ── Floating label fields ─────────────────────────────
+    document.querySelectorAll('.fl-field .fl-input').forEach(input => {
+      const field = input.closest('.fl-field');
+      const updateValue = () => field.classList.toggle('has-value', input.value.length > 0);
+      input.addEventListener('input', updateValue);
+      input.addEventListener('focus', () => field.classList.add('is-focused'));
+      input.addEventListener('blur',  () => field.classList.remove('is-focused'));
+      field.addEventListener('click', () => input.focus());
+    });
+
+    // ── Initial render ────────────────────────────────────
+    updateDisplay();
+  </script>
+</body>
+</html>
