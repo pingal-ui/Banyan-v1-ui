@@ -1997,8 +1997,8 @@
 
       // Build the decimal part to show — reflects exactly what was typed
       function displayDec(str) {
-        if (!str) return '.00';
-        if (!str.includes('.')) return '.00';
+        if (!str || !str.includes('.')) return '';
+        
         const dec = str.split('.')[1] ?? '';
         // Pad or trim to show live typing: "." → ".  " (cursor hint), "1" → ".1 "
         if (dec.length === 0) return '.';     // dot just pressed, no digits yet
