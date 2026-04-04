@@ -1932,7 +1932,7 @@
 
     // rawCents: integer representing the dollar amount in cents
     // e.g. 100000 = $1000.00
-    let rawCents = 100000;
+    let rawCents = 0;
     let mode = 'usd'; // 'usd' | 'inr'
 
     // ── Formatters ──────────────────────────────────────────
@@ -1980,13 +1980,13 @@
         amountVal.textContent   = usdInt;
         amountCents.textContent = '.' + usdDec;
         converted.innerHTML     = `<span class="sym">₹ </span>${inrInt}<span class="dec">.${inrDec}</span>`;
-        ctaBtn.textContent      = `Send $${usdInt}`;
+        ctaBtn.textContent = rawCents > 0 ? `Send $${usdInt}` : 'Enter amount';
       } else {
         amountCur.textContent   = '₹ ';
         amountVal.textContent   = inrInt;
         amountCents.textContent = '.' + inrDec;
         converted.innerHTML     = `<span class="sym">$ </span>${usdInt}<span class="dec">.${usdDec}</span>`;
-        ctaBtn.textContent      = `Send ₹${inrInt}`;
+        ctaBtn.textContent = rawCents > 0 ? `Send ₹${inrInt}` : 'Enter amount';
       }
     }
 
