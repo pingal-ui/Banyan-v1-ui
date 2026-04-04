@@ -1475,7 +1475,7 @@
           <button class="key" data-key="9">9</button>
         </div>
         <div class="key-row">
-          <button class="key empty" aria-hidden="true"></button>
+          <button class="key" id="dot-btn">.</button>
           <button class="key" data-key="0">0</button>
           <button class="key backspace" id="backspace-btn" aria-label="Backspace">
             <svg width="26" height="20" viewBox="0 0 26 20" fill="none">
@@ -1930,10 +1930,18 @@
   <script>
     const RATE = 91.78;
 
-    // rawCents: integer representing the dollar amount in cents
-    // e.g. 100000 = $1000.00
-    let rawCents = 0;
+    // Input model: string-based so whole numbers are entered first
+    let inputStr = '';       // e.g. "1000" or "1000.5" or "1000.50"
+    let hasDecimal = false;
+    let decDigits  = 0;      // digits typed after the dot (max 2)
     let mode = 'usd'; // 'usd' | 'inr'
+
+    function getRawCents() {
+      if (!inputStr || inputStr === '.') return 0;
+      return Math.round(parseFloat(inputStr) * 100);
+    }
+    // Keep rawCents in sync for all downstream code that uses it
+    let rawCents = 0;
 
     // ── Formatters ──────────────────────────────────────────
 
@@ -1965,6 +1973,7 @@
     // ── Update display ────────────────────────────────────
 
     function updateDisplay() {
+      rawCents = getRawCents();
       const inrPaise = Math.round(rawCents * RATE);
       const [usdInt, usdDec] = formatUSD(rawCents);
       const [inrInt, inrDec] = formatINR(inrPaise);
@@ -1975,34 +1984,77 @@
       const converted   = document.getElementById('converted-amount');
       const ctaBtn      = document.getElementById('cta-btn');
 
+      // Build the integer part from inputStr (formatted with commas)
+      function displayInt(str) {
+        if (!str || str === '0' || str === '') return '0';
+        const whole = str.split('.')[0];
+        const num = parseInt(whole, 10);
+        if (isNaN(num)) return '0';
+        return mode === 'usd'
+          ? num.toLocaleString('en-US')
+          : formatINR(num * 100)[0];
+      }
+
+      // Build the decimal part to show — reflects exactly what was typed
+      function displayDec(str) {
+        if (!str) return '.00';
+        if (!str.includes('.')) return '.00';
+        const dec = str.split('.')[1] ?? '';
+        // Pad or trim to show live typing: "." → ".  " (cursor hint), "1" → ".1 "
+        if (dec.length === 0) return '.';     // dot just pressed, no digits yet
+        if (dec.length === 1) return '.' + dec; // one digit typed
+        return '.' + dec;                       // two digits
+      }
+
       if (mode === 'usd') {
         amountCur.textContent   = '$ ';
-        amountVal.textContent   = usdInt;
-        amountCents.textContent = '.' + usdDec;
+        amountVal.textContent   = displayInt(inputStr);
+        amountCents.textContent = displayDec(inputStr);
         converted.innerHTML     = `<span class="sym">₹ </span>${inrInt}<span class="dec">.${inrDec}</span>`;
         ctaBtn.textContent = rawCents > 0 ? `Send $${usdInt}` : 'Enter amount';
       } else {
         amountCur.textContent   = '₹ ';
-        amountVal.textContent   = inrInt;
-        amountCents.textContent = '.' + inrDec;
+        amountVal.textContent   = displayInt(inputStr);
+        amountCents.textContent = displayDec(inputStr);
         converted.innerHTML     = `<span class="sym">$ </span>${usdInt}<span class="dec">.${usdDec}</span>`;
-        ctaBtn.textContent = rawCents > 0 ? `Send ₹${inrInt}` : 'Enter amount';
+        ctaBtn.textContent = rawCents > 0 ? `Send ₹${displayInt(inputStr)}` : 'Enter amount';
       }
     }
 
     // ── Keypad ────────────────────────────────────────────
 
     function appendDigit(d) {
-      // Work in USD cents regardless of mode display
-      const newCents = parseInt(String(rawCents) + d, 10);
-      if (newCents > 99999999) return; // cap at ~$999,999.99
-      rawCents = newCents;
+      if (hasDecimal) {
+        if (decDigits >= 2) return;
+        inputStr += d;
+        decDigits++;
+      } else {
+        const whole = inputStr || '';
+        if (whole.length >= 7) return; // cap at 9,999,999
+        inputStr = whole + d;
+      }
+      updateDisplay();
+    }
+
+    function appendDot() {
+      if (hasDecimal) return;
+      if (!inputStr) inputStr = '0';
+      inputStr += '.';
+      hasDecimal = true;
+      decDigits = 0;
       updateDisplay();
     }
 
     function backspace() {
-      const s = String(rawCents);
-      rawCents = s.length > 1 ? parseInt(s.slice(0, -1), 10) : 0;
+      if (!inputStr) return;
+      const last = inputStr[inputStr.length - 1];
+      inputStr = inputStr.slice(0, -1);
+      if (last === '.') {
+        hasDecimal = false;
+        decDigits = 0;
+      } else if (hasDecimal) {
+        decDigits = Math.max(0, decDigits - 1);
+      }
       updateDisplay();
     }
 
@@ -2010,11 +2062,12 @@
       btn.addEventListener('click', () => appendDigit(btn.dataset.key));
     });
     document.getElementById('backspace-btn').addEventListener('click', backspace);
+    document.getElementById('dot-btn').addEventListener('click', appendDot);
 
     // Long-press backspace to clear
     let clearTimer;
     const bsBtn = document.getElementById('backspace-btn');
-    bsBtn.addEventListener('mousedown', () => { clearTimer = setTimeout(() => { rawCents = 0; updateDisplay(); showToast('Amount cleared'); }, 700); });
+    bsBtn.addEventListener('mousedown', () => { clearTimer = setTimeout(() => { inputStr = ''; hasDecimal = false; decDigits = 0; updateDisplay(); showToast('Amount cleared'); }, 700); });
     bsBtn.addEventListener('mouseup',   () => clearTimeout(clearTimer));
     bsBtn.addEventListener('mouseleave',() => clearTimeout(clearTimer));
 
